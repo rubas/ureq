@@ -1657,6 +1657,24 @@ pub(crate) mod test {
         assert_eq!(res.get_uri().path(), "/get");
     }
 
+    #[test]
+    #[cfg(feature = "_test")]
+    fn chunk_final_crlf_in_separate_read() {
+        init_test_log();
+        crate::unversioned::transport::set_handler_raw("/chunk-split-end", |w| {
+            w.write_all(b"HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n")?;
+            w.write_all(b"2\r\nOK\r\n0\r\n")?;
+            w.write_all(b"\r\n")
+        });
+        let agent = Agent::new_with_defaults();
+        let mut res = agent
+            .get("http://my-fine-server/chunk-split-end")
+            .call()
+            .unwrap();
+        assert_eq!(res.body_mut().read_to_string().unwrap(), "OK");
+        assert_eq!(agent.pool_count(), 1);
+    }
+
     // This doesn't need to run, just compile.
     fn _ensure_send_sync() {
         fn is_send(_t: impl Send) {}

@@ -861,7 +861,11 @@ impl BodyHandler {
             BodyMode::NoBody => unreachable!("must be a BodyMode for BodyHandler"),
             // These modes are fulfilled by either reaching the content-length or
             // receiving an end chunk delimiter.
-            BodyMode::LengthDelimited(_) | BodyMode::Chunked => call.can_proceed(),
+            //
+            // After 0\r\n we can proceed, but reusing the connection requires the final \r\n.
+            BodyMode::LengthDelimited(_) | BodyMode::Chunked => {
+                call.can_proceed() && !call.is_ending_chunked()
+            }
             // This mode can only end once remote closes
             BodyMode::CloseDelimited => false,
         }
